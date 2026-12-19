@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurant Business Analysis</title>
+<link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+<aside class="sidebar"><div class="brand">🍽 Restaurant<span>IQ</span></div>
+<nav><a href="#dashboard">Dashboard</a><a href="#charts">Visualizations</a><a href="#insights">SQL Insights</a><a href="#records">Restaurant Data</a></nav>
+<div class="side-note">FDE Mini Project<br>Restaurant Business Analysis</div></aside>
+<main>
+<header><div><p class="eyebrow">DATA ANALYTICS • FDE MINI PROJECT</p><h1>Restaurant Business Dashboard</h1><p class="muted">Explore ratings, cuisines, pricing and restaurant locations.</p></div>
+<form id="uploadForm"><label class="upload">Upload Kaggle CSV<input type="file" name="file" accept=".csv" required></label><button>Import dataset</button></form></header>
+<section id="dashboard" class="cards"><article><small>Total Restaurants</small><h2 id="total">—</h2><p>Records analyzed</p></article><article><small>Average Rating</small><h2 id="rating">—</h2><p>Out of 5 stars</p></article><article><small>Average Cost</small><h2 id="cost">—</h2><p>Approx. for two people</p></article><article><small>Online Ordering</small><h2 id="online">—</h2><p>Restaurants offering online orders</p></article></section>
+<section id="charts"><div class="section-title"><div><p class="eyebrow">VISUAL ANALYSIS</p><h2>Business performance at a glance</h2></div></div>
+<div class="chart-grid"><article class="panel"><h3>Restaurant count by cuisine</h3><canvas id="cuisineChart"></canvas></article><article class="panel"><h3>Restaurants by location</h3><canvas id="locationChart"></canvas></article><article class="panel"><h3>Rating distribution</h3><canvas id="ratingChart"></canvas></article><article class="panel"><h3>Restaurant price bands</h3><canvas id="costChart"></canvas></article></div></section>
+<section id="insights"><p class="eyebrow">SQL ANALYSIS</p><h2>Insights from the database</h2><div id="insightGrid" class="insight-grid"></div></section>
+<section id="records"><p class="eyebrow">DATA EXPLORER</p><h2>Restaurant records</h2><div class="panel table-wrap"><table><thead><tr><th>Name</th><th>Location</th><th>Cuisine</th><th>Rating</th><th>Votes</th><th>Cost</th><th>Online</th></tr></thead><tbody id="tableBody"></tbody></table></div></section>
+<footer>RestaurantIQ • Data cleaned with Python • Stored in SQLite • Visualized with Chart.js</footer>
+</main><script src="{{ url_for('static',filename='script.js') }}"></script></body></html>
