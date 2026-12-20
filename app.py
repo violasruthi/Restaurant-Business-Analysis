@@ -1,82 +1,199 @@
+
+import os
+import sqlite3
+import pandas as pd
+
 from flask import Flask, render_template, jsonify, request
-import sqlite3, os, pandas as pd
 from cleaning import clean_data, load_dataset
 from analysis import get_summary, get_chart_data, get_insights
 from database import init_db, save_data
 
+
+# -----------------------------------
+# 1. Application configuration
+# -----------------------------------
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
+
+os.makedirs(DATA_DIR, exist_ok=True)
+
+DB_PATH = os.path.join(DATA_DIR, "restaurant.db")
+
+RAW_CSV_PATH = os.path.join(DATA_DIR, "restaurant.csv")
+
+CLEAN_CSV_PATH = os.path.join(
+    DATA_DIR, "cleaned_restaurant.csv"
+)
+
+# Also support cleaned CSV in the main project folder
+ROOT_CLEAN_CSV = os.path.join(
+    BASE_DIR, "cleaned_restaurant.csv"
+)
+
 app = Flask(__name__)
-DB_PATH = os.path.join("data", "restaurant.db")
-CSV_PATH = os.path.join("data", "restaurant.csv")
-os.makedirs("data", exist_ok=True)
+
+
+# -----------------------------------
+# 2. Load dataset and create database
+# -----------------------------------
 
 def refresh():
-    df = load_dataset(CSV_PATH)
-    clean = clean_data(df)
+
+    if os.path.exists(CLEAN_CSV_PATH):
+
+        clean = pd.read_csv(CLEAN_CSV_PATH)
+
+    elif os.path.exists(ROOT_CLEAN_CSV):
+
+        clean = pd.read_csv(ROOT_CLEAN_CSV)
+
+        clean.to_csv(CLEAN_CSV_PATH, index=False)
+
+    elif os.path.exists(RAW_CSV_PATH):
+
+        df = load_dataset(RAW_CSV_PATH)
+
+        clean = clean_data(df)
+
+        clean.to_csv(CLEAN_CSV_PATH, index=False)
+
+    else:
+
+        raise FileNotFoundError(
+            "Restaurant dataset not found. "
+            "Please add cleaned_restaurant.csv "
+            "inside the data folder."
+        )
+
     save_data(clean, DB_PATH)
-    clean.to_csv(os.path.join("data", "cleaned_restaurant.csv"), index=False)
+
+    print("Database created successfully!")
+    print("Total restaurant records:", len(clean))
+
+
+# -----------------------------------
+# 3. Initialize SQLite database
+# -----------------------------------
 
 init_db(DB_PATH)
-if not os.path.exists(CSV_PATH):
-    # Sample data lets the project run immediately; replace with your Kaggle CSV.
-    sample = pd.DataFrame([
-        ["Cafe Aroma","Indiranagar","North Indian, Cafe",4.2,450,1,1,320],
-        ["Spice Route","Koramangala","South Indian",4.0,380,1,0,250],
-        ["Urban Bites","Whitefield","Fast Food, Cafe",3.8,210,1,1,400],
-        ["Taste Hub","Jayanagar","North Indian, Chinese",4.5,620,0,1,550],
-        ["Green Bowl","HSR Layout","Healthy Food",4.1,190,1,0,350],
-        ["Royal Dine","MG Road","North Indian, Mughlai",4.6,800,0,1,700],
-        ["Pizza Corner","Marathahalli","Pizza, Italian",3.7,270,1,0,450],
-        ["Dosa House","Malleshwaram","South Indian",4.3,510,1,1,180],
-        ["Sweet Treats","BTM","Desserts, Bakery",3.9,160,1,0,220],
-        ["Family Kitchen","Banashankari","North Indian",4.0,300,0,1,390],
-        ["Noodle Box","Electronic City","Chinese, Asian",3.6,130,1,0,280],
-        ["Coffee Cloud","Indiranagar","Cafe, Beverages",4.4,720,1,1,200],
-        ["Food Square","Whitefield","Multi Cuisine",3.5,110,0,0,500],
-        ["Sizzle Grill","Koramangala","Continental",4.2,430,1,1,650],
-        ["Biryani Express","HSR Layout","Biryani, Andhra",4.1,390,1,0,300],
-        ["The Pancake Place","MG Road","Desserts, Cafe",4.0,250,1,1,420],
-        ["Veg Delight","Jayanagar","South Indian, Veg",4.3,340,0,1,240],
-        ["Burger Station","BTM","Burger, Fast Food",3.8,280,1,0,360],
-        ["Ocean Seafood","Marathahalli","Seafood",4.5,560,0,1,800],
-        ["Chai Junction","Malleshwaram","Cafe, Beverages",4.2,600,1,0,150],
-    ], columns=["name","location","cuisines","rate","votes","online_order","book_table","cost"])
-    sample.to_csv(CSV_PATH,index=False)
 refresh()
+
+
+# -----------------------------------
+# 4. Home page
+# -----------------------------------
 
 @app.route("/")
 def home():
+
     return render_template("index.html")
+
+
+# -----------------------------------
+# 5. Dashboard summary API
+# -----------------------------------
 
 @app.route("/api/summary")
 def api_summary():
+
     return jsonify(get_summary(DB_PATH))
+
+
+# -----------------------------------
+# 6. Visualization API
+# -----------------------------------
 
 @app.route("/api/charts")
 def api_charts():
+
     return jsonify(get_chart_data(DB_PATH))
+
+
+# -----------------------------------
+# 7. SQL insights API
+# -----------------------------------
 
 @app.route("/api/insights")
 def api_insights():
+
     return jsonify(get_insights(DB_PATH))
+
+
+# -----------------------------------
+# 8. Restaurant records API
+# -----------------------------------
 
 @app.route("/api/restaurants")
 def api_restaurants():
-    conn=sqlite3.connect(DB_PATH)
-    df=pd.read_sql_query("SELECT * FROM restaurants ORDER BY rate DESC LIMIT 100",conn)
-    conn.close()
-    return jsonify(df.fillna("").to_dict(orient="records"))
+
+    conn = sqlite3.connect(DB_PATH)
+
+    try:
+
+        df = pd.read_sql_query(
+            "SELECT * FROM restaurants "
+            "ORDER BY rate DESC LIMIT 100",
+            conn
+        )
+
+        return jsonify(
+            df.fillna("").to_dict(orient="records")
+        )
+
+    finally:
+        conn.close()
+
+
+# -----------------------------------
+# 9. Upload new restaurant dataset
+# -----------------------------------
 
 @app.route("/api/upload", methods=["POST"])
 def upload():
-    f=request.files.get("file")
-    if not f or not f.filename.lower().endswith(".csv"):
-        return jsonify({"error":"Please upload a CSV file."}),400
-    f.save(CSV_PATH)
-    try:
-        refresh()
-        return jsonify({"message":"Dataset uploaded, cleaned and saved to SQLite."})
-    except Exception as e:
-        return jsonify({"error":str(e)}),400
 
-if __name__=="__main__":
-    app.run(debug=True)
+    file = request.files.get("file")
+
+    if not file or not file.filename.lower().endswith(".csv"):
+
+        return jsonify({
+            "error": "Please upload a valid CSV file."
+        }), 400
+
+    try:
+
+        file.save(RAW_CSV_PATH)
+
+        df = load_dataset(RAW_CSV_PATH)
+
+        clean = clean_data(df)
+
+        clean.to_csv(CLEAN_CSV_PATH, index=False)
+
+        save_data(clean, DB_PATH)
+
+        return jsonify({
+            "message": "Dataset uploaded, cleaned and saved successfully."
+        })
+
+    except Exception as error:
+
+        return jsonify({
+            "error": str(error)
+        }), 400
+
+
+# -----------------------------------
+# 10. Start Flask application
+# -----------------------------------
+
+if __name__ == "__main__":
+
+    port = int(os.environ.get("PORT", 5000))
+
+    app.run(
+        host="0.0.0.0",
+        port=port,
+        debug=False
+    )
